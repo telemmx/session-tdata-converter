@@ -2,7 +2,9 @@
 
 [中文](#功能特性) | [English](#english)
 
-**单文件、零依赖**的 Telegram 账号格式转换与接码工具，支持 **Windows / macOS / Linux**，无需安装 Python 或其他运行环境。
+**完全免费、单文件、零依赖**的 Telegram 账号格式转换与接码工具，支持 **Windows / macOS / Linux**，无需安装 Python 或其他运行环境。
+
+> **免费说明**：本工具**永久免费使用**，无任何收费项、无需卡密/激活码、无需注册登录、无功能限制。下方商城与机器人仅为作者提供的独立增值服务，与本工具免费使用无关；请勿从任何渠道付费购买本工具。
 
 ---
 
@@ -142,14 +144,16 @@ output/
 
 ## 相关链接
 
-- 购买机器人：`@w3martbot`
+- 优质数字商品机器人：`@w3martbot`
 - 官方商城：https://2026188.xyz
 
 ---
 
 ## English
 
-A **single-binary, zero-dependency** Telegram `session <-> tdata` converter and OTP receiver for **Windows, macOS, and Linux**. No Python runtime required.
+A **completely free, single-binary, zero-dependency** Telegram `session <-> tdata` converter and OTP receiver for **Windows, macOS, and Linux**. No Python runtime required.
+
+> **Free to Use**: This tool is **100% free** — no fees, no license key, no account/activation required, and no feature limits. The store links below are separate services unrelated to using this tool.
 
 ### Features
 
