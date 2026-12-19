@@ -15,11 +15,11 @@
 - **单实例保护**：同一时间只允许运行一个实例，进程异常退出后系统自动释放锁。
 - **四大核心功能**：
   1. **代理检测**：读取 `proxy.txt`（`#` 开头为备注），并发检测连通性；优先经代理隧道 HTTPS 取出口 IP，失败自动退化为 Telegram DC TCP 检测（标记 `OK/TCP`），输出自动隐藏账密。
-  2. **`session -> tdata`**：仅支持**单个** session 文件（不支持批量目录；支持 Telethon SQLite `.session`、StringSession、gotd `.json`），自动读取同目录精确同名的 `<文件名>.json`：
+  2. **`session -> tdata`**：支持单个 `.session` 文件或 `.zip` 压缩包（支持单号或多号批量顺序转换；自动临时解压，处理完成后立即删除临时目录；支持 `号码/xxx.session + 号码/xxx.json` 结构），自动读取同目录精确同名的 `<文件名>.json`：
      - `app_id == 2040`：直接离线打包 `tdata`（缺少 `user_id` 时联网补全），写入后自动反解校验。
      - `app_id != 2040`：原 session 还原 `.json` 指纹上线，新起 `2040` 客户端通过 Telegram 应用内通知（`777000`）接码登录生成全新独立 `tdata`（绝不自动触发短信重发；需要 2FA 时自动读取配置或提示输入）。
-  3. **`tdata -> session`**：仅支持**单个** `tdata` 目录（直接指向包含 `key_datas` 的目录）；纯离线解包（支持无密码与本地锁屏密码），从 `tdata` **直接上级目录名**猜测手机号，从 **`tdata` 同级文件**读取 2FA 等信息，输出标准 Telethon v7 SQLite `.session` 与 `.json`（若同级已有配套 `.json`，自动保留扩展字段）。
-  4. **`session` 接码登录**：输入 `.session` 路径后上线并监听官方 `777000` 新验证码（推送 + 轮询双通道，自动过滤历史旧消息）；收到验证码后打印并**立即断开本地连接**（不会注销服务端 session）。
+  3. **`tdata -> session`**：支持单个 `tdata` 文件夹或 `.zip` 压缩包（支持单号或多号批量顺序解包；自动临时解压，处理完成后立即删除临时目录；支持 `号码/tdata/ + 号码/2fa文件` 结构）；纯离线解包（支持无密码与本地锁屏密码），从 `tdata` **直接上级目录名**猜测手机号（单号 zip 不足时从 `.zip` 文件名兜底），从 **`tdata` 同级文件**读取 2FA 等信息，输出标准 Telethon v7 SQLite `.session` 与 `.json`（若同级已有配套 `.json`，自动保留扩展字段）。
+  4. **`session` 接码登录**：支持单个 `.session` 或 `.zip` 压缩包（多号 `.zip` 将**同时并发**上线监听官方 `777000` 新验证码，日志带账号前缀区分）；每个账号收到验证码后打印并**立即断开本地连接**（不会注销服务端 session），全部结束后输出验证码汇总并自动清理临时目录。
 - **只读与隐私保护**：绝不修改或删除原始 `.session` / `tdata`；终端不打印代理密码、`auth_key` 与 2FA 密码明文。
 
 ---
@@ -137,7 +137,7 @@ output/
 - **切勿双开同一 `auth_key`**：`app_id == 2040` 直转以及 `tdata -> session` 均复用原 `auth_key`。转出后请勿让原 session 与新 `tdata` **同时在线**，否则可能触发 `AUTH_KEY_DUPLICATED` 两边一起掉线。
 - **非 `2040` 重签**：仅接受 Telegram 应用内验证码（`SentCodeTypeApp`），不会自动触发短信重发；如遇 `RECAPTCHA`、`UPDATE_APP_TO_LOGIN`、`SEND_CODE_UNAVAILABLE`、`AUTH_KEY_UNREGISTERED` 等会直接报错并跳过。
 - **接码登录**：功能 `4` 收到验证码后仅断开本地连接，**不会**调用 `AuthLogOut`，原 session 保持有效。
-- **代理建议**：尽量使用与账号注册地/常用地一致的干净代理 IP，避免异地登录触发风控。
+- **代理建议**：尽量使用与账号注册地/常用地一致的干净代理 IP，避免异地登录触发风控；批量处理多号时若未配置代理或代理数量少于账号数，程序会弹出**同 IP 风险提示**并需确认后才会继续。
 - **凭据安全**：切勿公开或分享你的 `config.yaml`、`proxy.txt`、`output/`、`.session`、`tdata` 或 `2fa.txt`。
 
 ---
@@ -158,11 +158,11 @@ A **completely free, single-binary, zero-dependency** Telegram `session <-> tdat
 ### Features
 
 1. **Proxy Check** — Reads `proxy.txt` (`#` comments supported), tests concurrently (HTTPS exit IP first, falls back to Telegram DC TCP `OK/TCP`), masks credentials.
-2. **`session -> tdata`** — Single session file only (no batch/directory scan; supports Telethon SQLite `.session`, StringSession, gotd `.json`); reads the exact same-name `<name>.json` in the same folder:
+2. **`session -> tdata`** — Single `.session` file or `.zip` archive (supports single or multi-account batch conversion; extracted to a temp folder and deleted automatically when done; e.g. `phone/xxx.session` + `phone/xxx.json`); reads the exact same-name `<name>.json` in the same folder:
    - `app_id == 2040`: packs `tdata` offline directly (fetches `user_id` online only when missing) and verifies it automatically.
    - `app_id != 2040`: logs in with the original session and `.json` fingerprint, signs into a fresh `2040` Desktop session via the Telegram in-app code (`777000`, never triggers SMS resend), handles 2FA, and outputs an independent `tdata`.
-3. **`tdata -> session`** — Single `tdata` directory only (point directly to the folder containing `key_datas`); offline extraction (supports passcode & multi-account `tdata`), infers phone number from the **immediate parent folder name**, reads 2FA and companion metadata from **sibling files next to `tdata`**, writes Telethon v7 SQLite `.session` + `.json` (preserving extra fields from any companion `.json`).
-4. **Session OTP Login** — Connects, waits for new `777000` codes (push + polling fallback, ignores old messages), prints the code, and disconnects locally immediately (without calling server-side `AuthLogOut`).
+3. **`tdata -> session`** — Single `tdata` folder or `.zip` archive (supports single or multi-account batch extraction; extracted to a temp folder and deleted automatically when done; e.g. `phone/tdata/` + `phone/2fa.txt`); offline extraction (supports passcode & multi-account `tdata`), infers phone number from the **immediate parent folder name** (falls back to `.zip` filename only for single-account zips), reads 2FA and companion metadata from **sibling files next to `tdata`**, writes Telethon v7 SQLite `.session` + `.json` (preserving extra fields from any companion `.json`).
+4. **Session OTP Login** — Accepts a single `.session` or a `.zip` archive (multi-account `.zip` logs in **concurrently** with per-account log prefixes); waits for new `777000` codes (push + polling fallback, ignores old messages), disconnects each account locally as soon as its code arrives (without calling server-side `AuthLogOut`), prints a final summary, and removes the temp directory. When running multiple accounts with no proxy or fewer proxies than accounts, the tool displays a shared-IP risk warning and asks for confirmation before proceeding.
 5. **Single-File & Single-Instance** — Auto-generates localized `config.yaml` and `proxy.txt` next to the binary on first launch; allows only one running instance at a time.
 
 ### Quick Start
