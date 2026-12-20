@@ -1,8 +1,8 @@
-# Session <-> TData Converter & OTP Tool
+# Session <-> TData 转换与接码工具
 
-[中文](#功能特性) | [English](#english)
+[English](README.en.md)
 
-**完全免费、单文件、零依赖**的 Telegram 账号格式转换与接码工具，支持 **Windows / macOS / Linux**，无需安装 Python 或其他运行环境。
+**完全免费、单文件、零依赖**的 Telegram 账号格式转换、接码与批量处理工具，支持 **Windows / macOS / Linux**，无需安装 Python 或其他运行环境。
 
 > **免费说明**：本工具**永久免费使用**，无任何收费项、无需卡密/激活码、无需注册登录、无功能限制。下方商城与机器人仅为作者提供的独立增值服务，与本工具免费使用无关；请勿从任何渠道付费购买本工具。
 
@@ -21,7 +21,7 @@
   3. **`tdata -> session`**：支持单个 `tdata` 文件夹或 `.zip` 压缩包（支持单号或多号批量顺序解包；自动临时解压，处理完成后立即删除临时目录；支持 `号码/tdata/ + 号码/2fa文件` 结构）；纯离线解包（支持无密码与本地锁屏密码），从 `tdata` **直接上级目录名**猜测手机号（单号 zip 不足时从 `.zip` 文件名兜底），从 **`tdata` 同级文件**读取 2FA 等信息，输出标准 Telethon v7 SQLite `.session` 与 `.json`（若同级已有配套 `.json`，自动保留扩展字段）。
   4. **`session` 接码登录**：支持单个 `.session` 或 `.zip` 压缩包（多号 `.zip` 将**同时并发**上线监听官方 `777000` 新验证码，日志带账号前缀区分）；每个账号收到验证码后打印并**立即断开本地连接**（不会注销服务端 session），全部结束后输出验证码汇总并自动清理临时目录。
   5. **按国家分类**：按手机号区号拆分账号包，输出如 `+86中国-5.zip`、`+1美国-3.zip`。
-  6. **修改 2FA**：登录后修改 Telegram 两步验证密码，同步更新本地 `.json` / `2fa.txt`，再打包为新 zip。
+  6. **修改 2FA**：登录后修改 Telegram 两步验证密码，同步更新输出副本中的 `.json` / `2fa.txt`，再打包为新 zip。
   7. **隐藏手机号**：登录后将「谁可以看到我的手机号」设为不允许任何人。
   8. **清除资料**：批量删除头像、清空简介，姓名改为随机生成的新名字。
   9. **提取 session**：把全部 `.session` 与同名 `.json` 提到 zip 第一层。
@@ -121,21 +121,27 @@ http://user:pass@1.2.3.4:8080|SG|新加坡
 1.2.3.4:1080:user:pass
 ```
 
-执行菜单 `1. 代理检测` 后，可用代理会自动载入代理池，在功能 `2` 和 `4` 中按序号轮询使用（同一账号重签时新旧客户端强制走同一条代理）。
+执行菜单 `1. 代理检测` 后，可用代理会自动载入代理池。联网功能（`2`、`4`、`6`、`7`、`8`、`11`、`12`）会按序号轮询使用；同一账号重签时新旧客户端强制走同一条代理。
 
 ---
 
 ## 输出目录结构
 
-所有转换结果统一输出到程序同目录下的 `output/`，不污染原目录：
+所有结果统一输出到程序同目录下的 `output/`，不污染原目录：
 
 ```text
 output/
-└── <手机号>/
-    ├── tdata/                # session -> tdata 生成（已存在非空目录时自动备份为 tdata.bak.*）
-    ├── 2fa.txt               # session -> tdata 读到 2FA 时自动附带写出
-    ├── <手机号>.session      # tdata -> session 生成（Telethon SQLite v7）
-    └── <手机号>.json         # tdata -> session 生成（保留原 json 扩展字段）
+├── <手机号>/                         # 功能 2 / 3
+│   ├── tdata/                        # session -> tdata（已存在非空目录时自动备份为 tdata.bak.*）
+│   ├── 2fa.txt                       # 读到 2FA 时自动附带写出
+│   ├── <手机号>.session              # tdata -> session（Telethon SQLite v7）
+│   └── <手机号>.json
+├── country_<时间>/                   # 功能 5：+86中国-5.zip 等
+├── 2fa_<时间>/updated-2fa.zip        # 功能 6
+├── extract_session_<时间>/sessions.zip  # 功能 9
+├── phones_<时间>/phones.txt          # 功能 10
+├── screen_<时间>/                    # 功能 11：通讯录正常 / 账号受限 / 未能检测 + report.txt
+└── bidirect_<时间>/                  # 功能 12：非双向 / 双向 / 未能检测 + report.txt
 ```
 
 ---
@@ -145,6 +151,7 @@ output/
 - **切勿双开同一 `auth_key`**：`app_id == 2040` 直转以及 `tdata -> session` 均复用原 `auth_key`。转出后请勿让原 session 与新 `tdata` **同时在线**，否则可能触发 `AUTH_KEY_DUPLICATED` 两边一起掉线。
 - **非 `2040` 重签**：仅接受 Telegram 应用内验证码（`SentCodeTypeApp`），不会自动触发短信重发；如遇 `RECAPTCHA`、`UPDATE_APP_TO_LOGIN`、`SEND_CODE_UNAVAILABLE`、`AUTH_KEY_UNREGISTERED` 等会直接报错并跳过。
 - **接码登录**：功能 `4` 收到验证码后仅断开本地连接，**不会**调用 `AuthLogOut`，原 session 保持有效。
+- **批量处理**：功能 `5`–`12` 接受账号 `.zip` 或包含 `.session` 的目录；原始压缩包不会被改写。
 - **代理建议**：尽量使用与账号注册地/常用地一致的干净代理 IP，避免异地登录触发风控；批量处理多号时若未配置代理或代理数量少于账号数，程序会弹出**同 IP 风险提示**并需确认后才会继续。
 - **凭据安全**：切勿公开或分享你的 `config.yaml`、`proxy.txt`、`output/`、`.session`、`tdata` 或 `2fa.txt`。
 
@@ -154,47 +161,3 @@ output/
 
 - 优质数字商品机器人：`@w3martbot`
 - 官方商城：https://2026188.xyz
-
----
-
-## English
-
-A **completely free, single-binary, zero-dependency** Telegram `session <-> tdata` converter and OTP receiver for **Windows, macOS, and Linux**. No Python runtime required.
-
-> **Free to Use**: This tool is **100% free** — no fees, no license key, no account/activation required, and no feature limits. The store links below are separate services unrelated to using this tool.
-
-### Features
-
-1. **Proxy Check** — Reads `proxy.txt` (`#` comments supported), tests concurrently (HTTPS exit IP first, falls back to Telegram DC TCP `OK/TCP`), masks credentials.
-2. **`session -> tdata`** — Single `.session` file or `.zip` archive (supports single or multi-account batch conversion; extracted to a temp folder and deleted automatically when done; e.g. `phone/xxx.session` + `phone/xxx.json`); reads the exact same-name `<name>.json` in the same folder:
-   - `app_id == 2040`: packs `tdata` offline directly (fetches `user_id` online only when missing) and verifies it automatically.
-   - `app_id != 2040`: logs in with the original session and `.json` fingerprint, signs into a fresh `2040` Desktop session via the Telegram in-app code (`777000`, never triggers SMS resend), handles 2FA, and outputs an independent `tdata`.
-3. **`tdata -> session`** — Single `tdata` folder or `.zip` archive (supports single or multi-account batch extraction; extracted to a temp folder and deleted automatically when done; e.g. `phone/tdata/` + `phone/2fa.txt`); offline extraction (supports passcode & multi-account `tdata`), infers phone number from the **immediate parent folder name** (falls back to `.zip` filename only for single-account zips), reads 2FA and companion metadata from **sibling files next to `tdata`**, writes Telethon v7 SQLite `.session` + `.json` (preserving extra fields from any companion `.json`).
-4. **Session OTP Login** — Accepts a single `.session` or a `.zip` archive (multi-account `.zip` logs in **concurrently** with per-account log prefixes); waits for new `777000` codes (push + polling fallback, ignores old messages), disconnects each account locally as soon as its code arrives (without calling server-side `AuthLogOut`), prints a final summary, and removes the temp directory. When running multiple accounts with no proxy or fewer proxies than accounts, the tool displays a shared-IP risk warning and asks for confirmation before proceeding.
-5. **Classify by country** — Splits an account zip by phone calling code, e.g. `+86中国-5.zip`.
-6. **Change 2FA** — Logs in, updates the cloud password, writes the new secret back to local `.json` / `2fa.txt`, and packs a new zip.
-7. **Hide phone number** — After login, sets phone-number privacy to nobody.
-8. **Clear profile** — Deletes avatars, clears bio, and sets a randomly generated first name.
-9. **Extract sessions** — Moves every `.session` and same-name `.json` to the zip root.
-10. **Extract phones** — Writes all phone numbers from the zip into a txt file.
-11. **Screen accounts** — Splits accounts into contacts-ok / restricted / unchecked zips and writes a txt report.
-12. **Bidirectional check** — After receiving an account zip, automatically queries `@SpamBot` and packs the results.
-13. **Single-File & Single-Instance** — Auto-generates localized `config.yaml` and `proxy.txt` next to the binary on first launch; allows only one running instance at a time.
-
-### Quick Start
-
-1. Download the binary for your OS/architecture directly from the **repository root** or **Releases** (see table above and `VERSION`; run with `-v` / `--version` to print the binary version), and place it in its own folder.
-2. **Windows**: double-click the `.exe` to run.  
-   **macOS / Linux**: run `chmod +x <binary>` then `./<binary>` (on macOS, run `xattr -d com.apple.quarantine <binary>` if blocked by Gatekeeper).
-3. Select your language on first launch; `config.yaml` and `proxy.txt` will be created automatically.
-4. Outputs are written to `./output/<phone>/`.
-
-### Verify Checksum
-
-- **macOS / Linux**: `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`
-- **Windows (PowerShell)**: `Get-FileHash .\session-tdata-windows-amd64.exe -Algorithm SHA256`
-
-### Links
-
-- Shopping Bot: `@w3martbot`
-- Official Store: https://2026188.xyz
