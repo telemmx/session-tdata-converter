@@ -13,14 +13,22 @@
 - **单文件即开即用**：首次启动选择语言后，自动在程序同目录生成对应语言的 `config.yaml` 与 `proxy.txt`（已有文件绝不覆盖）。
 - **中 / 英双语**：首次选择后自动保存，后续直接进入；主菜单随时按 `L` 切换并写回配置。
 - **单实例保护**：同一时间只允许运行一个实例，进程异常退出后系统自动释放锁。
-- **四大核心功能**：
+- **核心功能**：
   1. **代理检测**：读取 `proxy.txt`（`#` 开头为备注），并发检测连通性；优先经代理隧道 HTTPS 取出口 IP，失败自动退化为 Telegram DC TCP 检测（标记 `OK/TCP`），输出自动隐藏账密。
   2. **`session -> tdata`**：支持单个 `.session` 文件或 `.zip` 压缩包（支持单号或多号批量顺序转换；自动临时解压，处理完成后立即删除临时目录；支持 `号码/xxx.session + 号码/xxx.json` 结构），自动读取同目录精确同名的 `<文件名>.json`：
      - `app_id == 2040`：直接离线打包 `tdata`（缺少 `user_id` 时联网补全），写入后自动反解校验。
      - `app_id != 2040`：原 session 还原 `.json` 指纹上线，新起 `2040` 客户端通过 Telegram 应用内通知（`777000`）接码登录生成全新独立 `tdata`（绝不自动触发短信重发；需要 2FA 时自动读取配置或提示输入）。
   3. **`tdata -> session`**：支持单个 `tdata` 文件夹或 `.zip` 压缩包（支持单号或多号批量顺序解包；自动临时解压，处理完成后立即删除临时目录；支持 `号码/tdata/ + 号码/2fa文件` 结构）；纯离线解包（支持无密码与本地锁屏密码），从 `tdata` **直接上级目录名**猜测手机号（单号 zip 不足时从 `.zip` 文件名兜底），从 **`tdata` 同级文件**读取 2FA 等信息，输出标准 Telethon v7 SQLite `.session` 与 `.json`（若同级已有配套 `.json`，自动保留扩展字段）。
   4. **`session` 接码登录**：支持单个 `.session` 或 `.zip` 压缩包（多号 `.zip` 将**同时并发**上线监听官方 `777000` 新验证码，日志带账号前缀区分）；每个账号收到验证码后打印并**立即断开本地连接**（不会注销服务端 session），全部结束后输出验证码汇总并自动清理临时目录。
-- **只读与隐私保护**：绝不修改或删除原始 `.session` / `tdata`；终端不打印代理密码、`auth_key` 与 2FA 密码明文。
+  5. **按国家分类**：按手机号区号拆分账号包，输出如 `+86中国-5.zip`、`+1美国-3.zip`。
+  6. **修改 2FA**：登录后修改 Telegram 两步验证密码，同步更新本地 `.json` / `2fa.txt`，再打包为新 zip。
+  7. **隐藏手机号**：登录后将「谁可以看到我的手机号」设为不允许任何人。
+  8. **清除资料**：批量删除头像、清空简介，姓名改为随机生成的新名字。
+  9. **提取 session**：把全部 `.session` 与同名 `.json` 提到 zip 第一层。
+  10. **提取号码**：把 zip 内手机号全部提取到 txt。
+  11. **筛料**：按 `通讯录正常` / `账号受限` / `未能检测` 分包，并生成 txt 报告。
+  12. **双向检查**：收到账号 zip 后自动向 `@SpamBot` 检查是否双向/受限，并分包与出报告。
+- **只读与隐私保护**：原始 `.session` / `tdata` / 上传 zip 不会被改写；功能 6 只改输出副本。终端不打印代理密码、`auth_key` 与 2FA 密码明文。
 
 ---
 
@@ -163,7 +171,15 @@ A **completely free, single-binary, zero-dependency** Telegram `session <-> tdat
    - `app_id != 2040`: logs in with the original session and `.json` fingerprint, signs into a fresh `2040` Desktop session via the Telegram in-app code (`777000`, never triggers SMS resend), handles 2FA, and outputs an independent `tdata`.
 3. **`tdata -> session`** — Single `tdata` folder or `.zip` archive (supports single or multi-account batch extraction; extracted to a temp folder and deleted automatically when done; e.g. `phone/tdata/` + `phone/2fa.txt`); offline extraction (supports passcode & multi-account `tdata`), infers phone number from the **immediate parent folder name** (falls back to `.zip` filename only for single-account zips), reads 2FA and companion metadata from **sibling files next to `tdata`**, writes Telethon v7 SQLite `.session` + `.json` (preserving extra fields from any companion `.json`).
 4. **Session OTP Login** — Accepts a single `.session` or a `.zip` archive (multi-account `.zip` logs in **concurrently** with per-account log prefixes); waits for new `777000` codes (push + polling fallback, ignores old messages), disconnects each account locally as soon as its code arrives (without calling server-side `AuthLogOut`), prints a final summary, and removes the temp directory. When running multiple accounts with no proxy or fewer proxies than accounts, the tool displays a shared-IP risk warning and asks for confirmation before proceeding.
-5. **Single-File & Single-Instance** — Auto-generates localized `config.yaml` and `proxy.txt` next to the binary on first launch; allows only one running instance at a time.
+5. **Classify by country** — Splits an account zip by phone calling code, e.g. `+86中国-5.zip`.
+6. **Change 2FA** — Logs in, updates the cloud password, writes the new secret back to local `.json` / `2fa.txt`, and packs a new zip.
+7. **Hide phone number** — After login, sets phone-number privacy to nobody.
+8. **Clear profile** — Deletes avatars, clears bio, and sets a randomly generated first name.
+9. **Extract sessions** — Moves every `.session` and same-name `.json` to the zip root.
+10. **Extract phones** — Writes all phone numbers from the zip into a txt file.
+11. **Screen accounts** — Splits accounts into contacts-ok / restricted / unchecked zips and writes a txt report.
+12. **Bidirectional check** — After receiving an account zip, automatically queries `@SpamBot` and packs the results.
+13. **Single-File & Single-Instance** — Auto-generates localized `config.yaml` and `proxy.txt` next to the binary on first launch; allows only one running instance at a time.
 
 ### Quick Start
 
